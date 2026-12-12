@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { trackEvent, tripLengthDays } from "../analytics/pendo";
 import { tripsApi, type Trip } from "../api/trips";
 import { TripList } from "../components/TripList";
 
@@ -19,6 +20,13 @@ export function TripsPage() {
     try {
       setError(null);
       await tripsApi.remove(trip.id);
+      // Trip removed: the API deleted the trip.
+      trackEvent("Trip removed", {
+        trip_id: trip.id,
+        destination: trip.destination,
+        travelers: trip.travelers,
+        trip_length_days: tripLengthDays(trip.startDate, trip.endDate),
+      });
       setTrips((current) => current.filter((t) => t.id !== trip.id));
     } catch (e) {
       setError((e as Error).message);
