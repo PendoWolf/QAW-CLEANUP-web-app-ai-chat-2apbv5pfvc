@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { trackEvent } from "../analytics/pendo";
 import { authApi, type Account, type User } from "../api/auth";
 import { clearSession, readSession, saveSession } from "./session";
 
@@ -42,14 +43,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const signedIn = await authApi.signIn(email, password);
     saveSession(signedIn);
     setSession(signedIn);
+    // Signed in: the API accepted the credentials and the session was saved.
+    trackEvent("Signed in", {
+      user_role: signedIn.user.role,
+      account_plan: signedIn.account.plan,
+    });
   }, []);
 
   const signOut = useCallback(async () => {
+    let logoutSucceeded = false;
     try {
       await authApi.signOut();
+      logoutSucceeded = true;
     } finally {
       clearSession();
       setSession(null);
+      // Signed out: the session was cleared after the logout call. Sent before the Novus
+      // session resets, so the event belongs to the visitor who signed out.
+      trackEvent("Signed out", { logout_succeeded: logoutSucceeded });
       // Start a fresh anonymous Novus visitor, so the next user isn't tracked as this one.
       pendo.clearSession();
     }
